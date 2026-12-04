@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { IconBack, IconTrash } from '../components/Icons';
+import { IconBack, IconPlus, IconTrash } from '../components/Icons';
 import SetRow, { type SetValues } from '../components/SetRow';
 import { useExercises, useUnit } from '../hooks';
 import { db } from '../lib/db';
@@ -31,6 +31,19 @@ export default function HistoryDetail() {
     await db.sets.delete(s.id!);
     await refreshSummary(id);
   };
+  /** Add a forgotten set, copying the exercise's last set so it's usually one edit away. */
+  const addSet = async (group: string, exerciseId: string, mine: SetLog[]) => {
+    const working = mine.filter((s) => !s.warmup);
+    const last = working[working.length - 1] ?? mine[mine.length - 1];
+    await db.sets.add({
+      workoutId: id, routineId: w!.routineId, exerciseId, group, warmup: false,
+      round: Math.max(0, ...working.map((s) => s.round)) + 1,
+      weight: last?.weight ?? null, reps: last?.reps ?? null, seconds: last?.seconds ?? null, secondsR: last?.secondsR ?? null,
+      completedAt: (last?.completedAt ?? w!.startedAt) + 1,
+    });
+    await refreshSummary(id);
+  };
+
   const del = async () => {
     if (!confirm('Delete this workout permanently?')) return;
     await discardWorkout(id);
@@ -75,6 +88,9 @@ export default function HistoryDetail() {
                 type={ex.type} perSide={ex.perSide} unit={unit} placeholder={{}} logged={s} mode="edit"
                 onCheck={() => {}} onUncheck={() => remove(s)} onEdit={(v) => edit(s, v)} />
             ))}
+            <button className="add-warmup" onClick={() => addSet(group, exId, mine)}>
+              <IconPlus size={14} /> Add set
+            </button>
           </section>
         );
       })}

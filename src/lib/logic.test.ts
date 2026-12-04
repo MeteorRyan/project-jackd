@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, Routine, SetLog } from '../types';
+import { effectiveSuggestion, prefill, type Session } from './prefill';
 import { suggest } from './progression';
 import { buildSlots, workingSetTotal } from './sequence';
 import { e1rm, volume, weekStart } from './stats';
@@ -81,5 +82,31 @@ describe('stats and units', () => {
   it('round-trips kg', () => {
     expect(fmtWeight(parseWeight('20', 'kg'), 'kg')).toBe('20');
     expect(fmtWeight(parseWeight('52.5', 'lbs'), 'lbs')).toBe('52.5');
+  });
+});
+
+describe('prefill', () => {
+  const session = (routineId: string, workoutId: number, sets: SetLog[]): Session => ({ workoutId, routineId, startedAt: 0, sets });
+  const it_ = { exerciseId: 'x', repMin: 8, repMax: 12 };
+
+  it('starts from the last time the exercise was done in any routine', () => {
+    const other = session('other', 9, [set(10, 60, 1), set(9, 60, 2)]);
+    expect(prefill(ex(), it_, 2, { kind: 'none' }, other, undefined)).toEqual({ weight: 60, reps: 9 });
+    // round beyond last session's sets falls back to its last set's weight
+    expect(prefill(ex(), it_, 3, { kind: 'none' }, other, undefined).weight).toBe(60);
+  });
+
+  it('lets this session override, then progression, then history', () => {
+    const last = session('r', 5, [set(12, 50, 1)]);
+    const earlier = { ...set(10, 55, 1) };
+    expect(prefill(ex(), it_, 2, { kind: 'increase', weight: 52.5 }, last, earlier).weight).toBe(55);
+    expect(prefill(ex(), it_, 1, { kind: 'increase', weight: 52.5 }, last, undefined)).toEqual({ weight: 52.5, reps: 8 });
+  });
+
+  it('drops a routine progression when another routine did the exercise more recently', () => {
+    const routineLast = [{ ...set(12), workoutId: 5 }];
+    const inc = { kind: 'increase', weight: 52.5 } as const;
+    expect(effectiveSuggestion(inc, routineLast, session('other', 9, [])).kind).toBe('none');
+    expect(effectiveSuggestion(inc, routineLast, session('r', 5, []))).toEqual(inc);
   });
 });

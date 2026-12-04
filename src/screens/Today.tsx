@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { IconChevron } from '../components/Icons';
 import { useNow, useSettings } from '../hooks';
 import { db } from '../lib/db';
+import { askNotificationPermission } from '../lib/notify';
 import { workingSetTotal } from '../lib/sequence';
 import { DAY_KEYS, todayKey, weekStart } from '../lib/stats';
 import { fmtDuration } from '../lib/units';
@@ -33,6 +34,7 @@ export default function Today() {
   const routine = routines.find((r) => r.id === slot?.routineId);
 
   const go = async (id: string) => {
+    askNotificationPermission(); // lets the rest timer buzz while the phone is locked
     await startWorkout(id);
     nav('/workout');
   };

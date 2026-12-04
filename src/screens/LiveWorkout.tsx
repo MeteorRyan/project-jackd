@@ -6,11 +6,13 @@ import RestTimer from '../components/RestTimer';
 import SetRow, { type SetValues } from '../components/SetRow';
 import { useExercises, useNow, useSettings, useUnit, useWakeLock } from '../hooks';
 import { db } from '../lib/db';
+import { effectiveSuggestion, prefill, type Session } from '../lib/prefill';
 import { suggest, type Suggestion } from '../lib/progression';
 import { buildSlots, roundsFor, slotKey, type Slot } from '../lib/sequence';
 import { fmtDuration, fmtMinutes, fmtVolume, fmtWeight } from '../lib/units';
-import { discardWorkout, finishWorkout, getActiveWorkout, routineHistory } from '../lib/workouts';
-import type { Exercise, Group, RoutineItem, SetLog, Workout, WorkoutSummary } from '../types';
+import { notifyRestOver } from '../lib/notify';
+import { discardWorkout, finishWorkout, getActiveWorkout, latestSessions, routineHistory } from '../lib/workouts';
+import type { Exercise, Group, Routine, RoutineItem, SetLog, Workout, WorkoutSummary } from '../types';
 
 export default function LiveWorkout() {
   const nav = useNavigate();
@@ -24,6 +26,7 @@ export default function LiveWorkout() {
     [] as SetLog[],
   );
   const [hist, setHist] = useState<Map<string, SetLog[][]>>(new Map());
+  const [latest, setLatest] = useState<Map<string, Session>>(new Map());
   const [summary, setSummary] = useState<{ s: WorkoutSummary; name: string } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const now = useNow(1000);
@@ -32,6 +35,22 @@ export default function LiveWorkout() {
   useEffect(() => {
     if (w?.routineId) routineHistory(w.routineId).then(setHist);
   }, [w?.routineId]);
+
+  // The last time you did each exercise, in any routine (re-loaded after a swap).
+  const exKey = w ? w.routine.groups.flatMap((g) => g.items.map((i) => i.exerciseId)).join(',') : '';
+  useEffect(() => {
+    if (exKey) latestSessions(exKey.split(',')).then(setLatest);
+  }, [exKey]);
+
+  // Buzz via a notification if the rest ends while the phone is locked or the app is in the background.
+  const restEndsAt = w?.restEndsAt ?? null;
+  useEffect(() => {
+    if (!restEndsAt) return;
+    const ms = restEndsAt - Date.now();
+    if (ms <= 0) return;
+    const t = setTimeout(notifyRestOver, ms);
+    return () => clearTimeout(t);
+  }, [restEndsAt]);
 
   const slots = useMemo(() => (w ? buildSlots(w.routine, w.rounds, w.split) : []), [w]);
   const logged = useMemo(() => {
@@ -59,6 +78,11 @@ export default function LiveWorkout() {
   const id = w.id!;
   const increments = settings?.program.increments ?? { upper: { min: 2.5, max: 5 }, lower: { min: 5, max: 10 } };
   const doneCount = slots.filter((s) => logged.has(slotKey(s.group, s.exerciseId, s.round))).length;
+  const inWorkout = new Set(w.routine.groups.flatMap((g) => g.items.map((i) => i.exerciseId)));
+  const swapOptions = (current: Exercise) =>
+    [...exMap.values()]
+      .filter((x) => x.id === current.id || !inWorkout.has(x.id))
+      .sort((a, b) => Number(b.region === current.region) - Number(a.region === current.region) || a.name.localeCompare(b.name));
   const canShorten = w.routine.groups.some((g) => roundsFor(w.routine, w.rounds, g.label) > 2);
 
   const update = (patch: Partial<Workout>) => db.workouts.update(id, patch);
@@ -101,6 +125,17 @@ export default function LiveWorkout() {
     nav('/', { replace: true });
   };
 
+  /** Swap an exercise for this workout only (e.g. the machine is taken). */
+  const swap = (gi: number, ii: number, exerciseId: string) => {
+    const routine: Routine = structuredClone(w.routine);
+    const item = routine.groups[gi].items[ii];
+    const nextEx = exMap.get(exerciseId);
+    item.exerciseId = exerciseId;
+    if (nextEx?.type === 'duration') item.durationSec ??= 30;
+    else if (item.repMin == null || item.repMax == null) Object.assign(item, { repMin: 8, repMax: 12 });
+    update({ routine });
+  };
+
   const shortenAll = () => {
     const rounds: Record<string, number> = {};
     for (const g of w.routine.groups) rounds[g.label] = Math.max(minRounds(g.label), Math.min(2, g.rounds));
@@ -127,7 +162,7 @@ export default function LiveWorkout() {
           )}
         </div>
 
-        {w.routine.groups.map((g) => {
+        {w.routine.groups.map((g, gi) => {
           const R = roundsFor(w.routine, w.rounds, g.label);
           const split = !!w.split[g.label];
           return (
@@ -152,23 +187,36 @@ export default function LiveWorkout() {
                 const ex = exMap.get(it.exerciseId);
                 if (!ex) return null;
                 const sessions = hist.get(it.exerciseId) ?? [];
-                const sug = suggest(ex, it, sessions, increments);
+                const recent = latest.get(it.exerciseId);
+                const sug = effectiveSuggestion(suggest(ex, it, sessions, increments), sessions[0], recent);
+                const hasLogged = sets.some((s) => s.group === g.label && s.exerciseId === it.exerciseId);
                 const wkey = `${g.label}|${it.exerciseId}`;
                 const nWarm = w.warmups[wkey] ?? 0;
                 return (
                   <div key={it.exerciseId + i} className="exercise">
                     <div className="exercise-head">
-                      <Link to={`/exercise/${ex.id}`} className="exercise-name">
-                        <span className="exercise-tag">{g.label}{i + 1}</span>
-                        {ex.name}
-                      </Link>
+                      <div className="exercise-title">
+                        <Link to={`/exercise/${ex.id}`} className="exercise-name"
+                          onClick={(e) => document.body.dataset.holding && e.preventDefault()}>
+                          <span className="exercise-tag">{g.label}{i + 1}</span>
+                          {ex.name}
+                        </Link>
+                        {!hasLogged && (
+                          <label className="swap" aria-label={`Swap ${ex.name}`}>
+                            <IconSwap /> Swap
+                            <select value={ex.id} onChange={(e) => swap(gi, i, e.target.value)}>
+                              {swapOptions(ex).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                            </select>
+                          </label>
+                        )}
+                      </div>
                       <div className="exercise-sub">
                         <span>{target(it, ex)}</span>
                         <Badge s={sug} unit={unit} />
                       </div>
                     </div>
                     <div className="set-head">
-                      <span>Set</span><span>Last</span>
+                      <span>Set</span><span>{ex.type === 'duration' ? 'Timer' : 'Last'}</span>
                       <span>{ex.type === 'duration' ? (ex.perSide || it.perSide ? 'Left' : 'Sec') : ex.type === 'reps_only' ? `+${unit}` : unit}</span>
                       <span>{ex.type === 'duration' ? (ex.perSide || it.perSide ? 'Right' : '') : 'Reps'}</span>
                       <span />
@@ -189,12 +237,14 @@ export default function LiveWorkout() {
                       const key = slotKey(g.label, it.exerciseId, round);
                       const l = logged.get(key);
                       const slot = slots.find((s) => s.group === g.label && s.exerciseId === it.exerciseId && s.round === round) ?? null;
-                      const last = sessions[0]?.find((s) => s.round === round);
+                      const last = recent?.sets.find((s) => s.round === round);
+                      let earlier: SetLog | undefined;
+                      for (let r = round - 1; r >= 1 && !earlier; r--) earlier = logged.get(slotKey(g.label, it.exerciseId, r));
                       return (
                         <SetRow key={key} id={rowId(g.label, it.exerciseId, round)} label={String(round)}
                           type={ex.type} perSide={ex.perSide || it.perSide} unit={unit}
                           prev={last ? prevText(last, ex, unit) : undefined}
-                          placeholder={placeholder(ex, it, round, sug, sessions, logged, g.label)}
+                          placeholder={prefill(ex, it, round, sug, recent, earlier)}
                           logged={l} isNext={!l && slot === next}
                           onCheck={(v) => log(slot, g, it.exerciseId, round, false, v)}
                           onUncheck={() => l && unlog(l)}
@@ -239,27 +289,6 @@ function prevText(s: SetLog, ex: Exercise, unit: 'lbs' | 'kg') {
   if (ex.type === 'duration') return s.secondsR != null ? `${s.seconds}s / ${s.secondsR}s` : `${s.seconds}s`;
   if (ex.type === 'reps_only') return s.weight ? `+${fmtWeight(s.weight, unit)} × ${s.reps}` : `${s.reps}`;
   return `${fmtWeight(s.weight, unit)} × ${s.reps}`;
-}
-
-function placeholder(
-  ex: Exercise, it: RoutineItem, round: number, sug: Suggestion,
-  sessions: SetLog[][], logged: Map<string, SetLog>, group: string,
-): SetValues {
-  const last = sessions[0];
-  const same = last?.find((s) => s.round === round);
-  let earlier: SetLog | undefined;
-  for (let r = round - 1; r >= 1 && !earlier; r--) earlier = logged.get(slotKey(group, ex.id, r));
-  if (ex.type === 'duration') {
-    return {
-      seconds: same?.seconds ?? earlier?.seconds ?? it.durationSec ?? null,
-      secondsR: same?.secondsR ?? earlier?.secondsR ?? it.durationSec ?? null,
-    };
-  }
-  const changed = sug.kind === 'increase' || sug.kind === 'decrease';
-  // What you just lifted wins, so changing weight on set 1 carries through the exercise.
-  const weight = earlier?.weight ?? (changed ? sug.weight : same?.weight ?? last?.[last.length - 1]?.weight ?? null);
-  const reps = sug.kind === 'increase' ? it.repMin ?? null : same?.reps ?? earlier?.reps ?? null;
-  return { weight, reps };
 }
 
 function Badge({ s, unit }: { s: Suggestion; unit: 'lbs' | 'kg' }) {

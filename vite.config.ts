@@ -7,8 +7,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['icon-192.png', 'icon-512.png'],
+      // 'prompt' lets main.tsx hold an update until no workout is in progress.
+      registerType: 'prompt',
+      includeAssets: ['icon-192.png', 'icon-512.png', 'sw-notify.js'],
       manifest: {
         name: 'Jackd',
         short_name: 'Jackd',
@@ -25,7 +26,7 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,svg}'], importScripts: ['sw-notify.js'] },
     }),
   ],
 });

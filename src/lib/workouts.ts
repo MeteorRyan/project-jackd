@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import type { Routine, SetLog, Workout, WorkoutKind, WorkoutSummary } from '../types';
 import { db } from './db';
+import type { Session } from './prefill';
 import { bestE1rm, volume, working } from './stats';
 
 export const getActiveWorkout = () => db.workouts.where('status').equals('active').first();
@@ -48,6 +49,31 @@ export async function routineHistory(routineId: string, n = 3): Promise<Map<stri
       list.sort((a, b) => a.round - b.round);
       out.set(ex, [...(out.get(ex) ?? []), list]);
     }
+  }
+  return out;
+}
+
+/** The most recent finished session of each exercise, in any routine. */
+export async function latestSessions(exerciseIds: string[]): Promise<Map<string, Session>> {
+  const out = new Map<string, Session>();
+  for (const exId of new Set(exerciseIds)) {
+    const recent = await db.sets
+      .where('[exerciseId+completedAt]')
+      .between([exId, Dexie.minKey], [exId, Dexie.maxKey])
+      .reverse()
+      .filter((s) => !s.warmup)
+      .limit(40)
+      .toArray();
+    const ids = [...new Set(recent.map((s) => s.workoutId))];
+    const workouts = await db.workouts.bulkGet(ids);
+    const w = workouts.find((x) => x?.status === 'done');
+    if (!w) continue;
+    out.set(exId, {
+      workoutId: w.id!,
+      routineId: w.routineId,
+      startedAt: w.startedAt,
+      sets: recent.filter((s) => s.workoutId === w.id).sort((a, b) => a.round - b.round),
+    });
   }
   return out;
 }

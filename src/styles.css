@@ -310,3 +310,18 @@ input, select { -webkit-appearance: none; appearance: none; }
 @media (max-width: 360px) {
   .set-head, .set-row { grid-template-columns: 28px minmax(0, 1fr) 68px 56px 48px; gap: 6px; }
 }
+
+/* Hold timer (timed exercises) */
+.hold-btn {
+  height: var(--tap); border-radius: var(--radius-sm); background: var(--surface-2);
+  color: var(--accent); font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.is-holding .hold-btn { background: var(--accent); color: var(--accent-ink); }
+
+/* Swap exercise */
+.exercise-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.swap {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; height: var(--tap); padding: 0 4px 0 10px;
+  color: var(--muted); font-size: 13px; font-weight: 600;
+}
+.swap select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
