@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { IconCheck, IconPlus, IconSwap } from '../components/Icons';
+import { IconCheck, IconMusic, IconPlus, IconSwap } from '../components/Icons';
 import RestTimer from '../components/RestTimer';
 import SetRow, { type SetValues } from '../components/SetRow';
 import { useExercises, useNow, useSettings, useUnit, useWakeLock } from '../hooks';
 import { db } from '../lib/db';
+import { youtubeMusicUrl } from '../lib/music';
 import { splitName } from '../lib/names';
 import { effectiveSuggestion, prefill, type Session } from '../lib/prefill';
 import { suggest, type Suggestion } from '../lib/progression';
@@ -105,6 +106,7 @@ export default function LiveWorkout() {
   })();
 
   const update = (patch: Partial<Workout>) => db.workouts.update(id, patch);
+  const musicUrl = youtubeMusicUrl();
 
   /** Never hide rounds that already have logged sets. */
   const minRounds = (label: string) =>
@@ -164,9 +166,15 @@ export default function LiveWorkout() {
   return (
     <div className="workout">
       <header className="workout-bar">
-        <button className="btn btn-text danger" onClick={() => discard()}>Discard</button>
+        <div className="bar-left">
+          <button className="btn btn-text danger" onClick={() => discard()}>Discard</button>
+          <a className="icon-btn music-btn" href={musicUrl} target={musicUrl.startsWith('intent:') ? undefined : '_blank'}
+            rel="noopener noreferrer" aria-label="Open YouTube Music">
+            <IconMusic />
+          </a>
+        </div>
         <div className="workout-clock">{fmtDuration((now - w.startedAt) / 1000)}</div>
-        <button className="btn btn-primary btn-sm" onClick={finish}>Finish</button>
+        <button className="btn btn-primary btn-sm bar-right" onClick={finish}>Finish</button>
       </header>
 
       <main className="screen workout-body">

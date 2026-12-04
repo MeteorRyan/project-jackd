@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, Routine, SetLog } from '../types';
 import { compare, funFacts } from './funfacts';
+import { youtubeMusicUrl } from './music';
 import { effectiveSuggestion, prefill, type Session } from './prefill';
 import { suggest } from './progression';
 import { buildSlots, workingSetTotal } from './sequence';
@@ -126,5 +127,12 @@ describe('fun facts', () => {
     expect(f[0].text).toContain('2.1 houses');
     expect(f[1].text).toContain('Volvo XC90');
     expect(f.length).toBe(7);
+  });
+});
+
+describe('music', () => {
+  it('opens the YouTube Music app on Android, the website elsewhere', () => {
+    expect(youtubeMusicUrl('Mozilla/5.0 (Linux; Android 14; SM-S918B)')).toMatch(/^intent:\/\/music\.youtube\.com\/.*package=com\.google\.android\.apps\.youtube\.music.*browser_fallback_url=/);
+    expect(youtubeMusicUrl('Mozilla/5.0 (Windows NT 10.0)')).toBe('https://music.youtube.com/');
   });
 });
