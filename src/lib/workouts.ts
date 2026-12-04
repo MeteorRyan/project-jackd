@@ -1,0 +1,104 @@
+import Dexie from 'dexie';
+import type { Routine, SetLog, Workout, WorkoutKind, WorkoutSummary } from '../types';
+import { db } from './db';
+import { bestE1rm, volume, working } from './stats';
+
+export const getActiveWorkout = () => db.workouts.where('status').equals('active').first();
+
+export function kindFor(routine: Routine): WorkoutKind {
+  if (routine.optional) return 'optional';
+  if (routine.onDemand) return 'extra';
+  return 'mandatory';
+}
+
+/** Start a routine, or return the workout already in progress. */
+export async function startWorkout(routineId: string): Promise<number> {
+  const active = await getActiveWorkout();
+  if (active) return active.id!;
+  const routine = await db.routines.get(routineId);
+  if (!routine) throw new Error(`Routine ${routineId} not found`);
+  return db.workouts.add({
+    routineId,
+    routine: structuredClone(routine),
+    kind: kindFor(routine),
+    status: 'active',
+    startedAt: Date.now(),
+    rounds: {},
+    split: {},
+    warmups: {},
+    restEndsAt: null,
+  });
+}
+
+/** Working sets from the last `n` finished sessions of a routine, per exercise, most recent first. */
+export async function routineHistory(routineId: string, n = 3): Promise<Map<string, SetLog[][]>> {
+  const done = await db.workouts
+    .where('[routineId+startedAt]')
+    .between([routineId, Dexie.minKey], [routineId, Dexie.maxKey])
+    .reverse()
+    .filter((w) => w.status === 'done')
+    .limit(n)
+    .toArray();
+  const out = new Map<string, SetLog[][]>();
+  for (const w of done) {
+    const sets = working(await db.sets.where('workoutId').equals(w.id!).toArray());
+    const byEx = new Map<string, SetLog[]>();
+    for (const s of sets) byEx.set(s.exerciseId, [...(byEx.get(s.exerciseId) ?? []), s]);
+    for (const [ex, list] of byEx) {
+      list.sort((a, b) => a.round - b.round);
+      out.set(ex, [...(out.get(ex) ?? []), list]);
+    }
+  }
+  return out;
+}
+
+export async function computeSummary(w: Workout, sets: SetLog[]): Promise<WorkoutSummary> {
+  const prs: string[] = [];
+  const exIds = [...new Set(working(sets).map((s) => s.exerciseId))];
+  for (const exId of exIds) {
+    const mine = sets.filter((s) => s.exerciseId === exId);
+    const now = bestE1rm(mine);
+    if (!now) continue;
+    const before = await db.sets
+      .where('[exerciseId+completedAt]')
+      .between([exId, Dexie.minKey], [exId, w.startedAt])
+      .toArray();
+    const prior = bestE1rm(before.filter((s) => s.workoutId !== w.id));
+    if (prior && now > prior + 0.01) {
+      const ex = await db.exercises.get(exId);
+      prs.push(ex?.name ?? exId);
+    }
+  }
+  return {
+    durationSec: Math.round(((w.finishedAt ?? Date.now()) - w.startedAt) / 1000),
+    workingSets: working(sets).length,
+    volume: volume(sets),
+    prs,
+  };
+}
+
+export async function finishWorkout(id: number) {
+  const w = await db.workouts.get(id);
+  if (!w) return;
+  const finishedAt = Date.now();
+  const sets = await db.sets.where('workoutId').equals(id).toArray();
+  const summary = await computeSummary({ ...w, finishedAt }, sets);
+  await db.workouts.update(id, { status: 'done', finishedAt, summary, restEndsAt: null });
+  return summary;
+}
+
+export async function discardWorkout(id: number) {
+  await db.transaction('rw', db.workouts, db.sets, async () => {
+    await db.sets.where('workoutId').equals(id).delete();
+    await db.workouts.delete(id);
+  });
+}
+
+/** After editing a past workout, keep its totals right. */
+export async function refreshSummary(id: number) {
+  const w = await db.workouts.get(id);
+  if (!w || w.status !== 'done') return;
+  const sets = await db.sets.where('workoutId').equals(id).toArray();
+  const summary = await computeSummary(w, sets);
+  await db.workouts.update(id, { summary });
+}

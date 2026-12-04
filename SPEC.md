@@ -66,6 +66,8 @@ For each `weight_reps` exercise, based on its most recent session in **this rout
 
 ## Design priorities
 
+**Fundamental requirement:** the app must be as effective and as easy to use as possible. It must be absolutely simple. Every screen and feature is judged first by whether it makes logging and tracking faster and clearer. **Aesthetics are a close second:** it should look clean, polished and good, but never at the cost of simplicity or speed.
+
 - Big tap targets (≥ 48px) that work with sweaty hands; numeric keypad for inputs.
 - Logging a set should take at most 2 taps when the pre-filled values are right: tap ✓.
 - Dark mode by default.

@@ -1,0 +1,277 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { IconCheck, IconPlus, IconSwap } from '../components/Icons';
+import RestTimer from '../components/RestTimer';
+import SetRow, { type SetValues } from '../components/SetRow';
+import { useExercises, useNow, useSettings, useUnit, useWakeLock } from '../hooks';
+import { db } from '../lib/db';
+import { suggest, type Suggestion } from '../lib/progression';
+import { buildSlots, roundsFor, slotKey, type Slot } from '../lib/sequence';
+import { fmtDuration, fmtMinutes, fmtVolume, fmtWeight } from '../lib/units';
+import { discardWorkout, finishWorkout, getActiveWorkout, routineHistory } from '../lib/workouts';
+import type { Exercise, Group, RoutineItem, SetLog, Workout, WorkoutSummary } from '../types';
+
+export default function LiveWorkout() {
+  const nav = useNavigate();
+  const unit = useUnit();
+  const settings = useSettings();
+  const exMap = useExercises();
+  const w = useLiveQuery(async () => (await getActiveWorkout()) ?? null);
+  const sets = useLiveQuery(
+    () => (w ? db.sets.where('workoutId').equals(w.id!).toArray() : Promise.resolve([] as SetLog[])),
+    [w?.id],
+    [] as SetLog[],
+  );
+  const [hist, setHist] = useState<Map<string, SetLog[][]>>(new Map());
+  const [summary, setSummary] = useState<{ s: WorkoutSummary; name: string } | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const now = useNow(1000);
+  useWakeLock();
+
+  useEffect(() => {
+    if (w?.routineId) routineHistory(w.routineId).then(setHist);
+  }, [w?.routineId]);
+
+  const slots = useMemo(() => (w ? buildSlots(w.routine, w.rounds, w.split) : []), [w]);
+  const logged = useMemo(() => {
+    const m = new Map<string, SetLog>();
+    for (const s of sets) m.set(s.warmup ? `W|${s.group}|${s.exerciseId}|${s.round}` : slotKey(s.group, s.exerciseId, s.round), s);
+    return m;
+  }, [sets]);
+  const next = slots.find((s) => !logged.has(slotKey(s.group, s.exerciseId, s.round)));
+  const nextId = next ? rowId(next.group, next.exerciseId, next.round) : '';
+
+  useEffect(() => {
+    if (nextId) document.getElementById(nextId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [nextId]);
+
+  const clearRest = useCallback(() => {
+    if (w?.id) db.workouts.update(w.id, { restEndsAt: null });
+  }, [w?.id]);
+
+  if (summary) return <Summary {...summary} unit={unit} onDone={() => nav('/', { replace: true })} />;
+  if (w === undefined || finishing) return null;
+  if (w === null) return <Navigate to="/" replace />;
+
+  const id = w.id!;
+  const increments = settings?.program.increments ?? { upper: { min: 2.5, max: 5 }, lower: { min: 5, max: 10 } };
+  const doneCount = slots.filter((s) => logged.has(slotKey(s.group, s.exerciseId, s.round))).length;
+  const canShorten = w.routine.groups.some((g) => roundsFor(w.routine, w.rounds, g.label) > 2);
+
+  const update = (patch: Partial<Workout>) => db.workouts.update(id, patch);
+
+  const log = async (slot: Slot | null, g: Group, exId: string, round: number, warmup: boolean, v: SetValues) => {
+    await db.sets.add({
+      workoutId: id, routineId: w.routineId, exerciseId: exId, group: g.label, round, warmup,
+      weight: v.weight ?? null, reps: v.reps ?? null, seconds: v.seconds ?? null, secondsR: v.secondsR ?? null,
+      completedAt: Date.now(),
+    });
+    if (slot && slot.restAfter > 0) update({ restEndsAt: Date.now() + slot.restAfter * 1000, restTotalSec: slot.restAfter });
+  };
+
+  const finish = async () => {
+    if (!sets.length) {
+      if (confirm('Nothing logged yet. Discard this workout?')) await discard(true);
+      return;
+    }
+    const left = slots.length - doneCount;
+    if (left > 0 && !confirm(`${left} set${left > 1 ? 's' : ''} not logged. Finish anyway?`)) return;
+    setFinishing(true);
+    const s = await finishWorkout(id);
+    if (s) setSummary({ s, name: w.routine.name });
+    else setFinishing(false);
+  };
+
+  const discard = async (skipConfirm = false) => {
+    if (!skipConfirm && !confirm('Discard this workout? Logged sets will be deleted.')) return;
+    await discardWorkout(id);
+    nav('/', { replace: true });
+  };
+
+  const shortenAll = () => {
+    const rounds: Record<string, number> = {};
+    for (const g of w.routine.groups) rounds[g.label] = Math.min(2, g.rounds);
+    update({ rounds });
+  };
+
+  return (
+    <div className="workout">
+      <header className="workout-bar">
+        <button className="btn btn-text danger" onClick={() => discard()}>Discard</button>
+        <div className="workout-clock">{fmtDuration((now - w.startedAt) / 1000)}</div>
+        <button className="btn btn-primary btn-sm" onClick={finish}>Finish</button>
+      </header>
+
+      <main className="screen workout-body">
+        <h1 className="workout-title">{w.routine.name}</h1>
+        <div className="progress">
+          <div className="progress-fill" style={{ width: `${slots.length ? (doneCount / slots.length) * 100 : 0}%` }} />
+        </div>
+        <div className="workout-meta">
+          <span>{doneCount}/{slots.length} sets</span>
+          {canShorten && (
+            <button className="link" onClick={shortenAll}>Short on time? 2 rounds</button>
+          )}
+        </div>
+
+        {w.routine.groups.map((g) => {
+          const R = roundsFor(w.routine, w.rounds, g.label);
+          const split = !!w.split[g.label];
+          return (
+            <section key={g.label} className="group">
+              <div className="group-head">
+                <span className="group-label">{g.label}</span>
+                <span className="group-rest">Rest {fmtDuration(g.restSec)}</span>
+                {g.items.length > 1 && (
+                  <button className={`chip ${split ? 'on' : ''}`} onClick={() => update({ split: { ...w.split, [g.label]: !split } })}>
+                    <IconSwap /> {split ? 'Straight' : 'Superset'}
+                  </button>
+                )}
+                <div className="stepper" aria-label="Rounds">
+                  <button onClick={() => update({ rounds: { ...w.rounds, [g.label]: Math.max(1, R - 1) } })} aria-label="Fewer rounds">−</button>
+                  <span>{R}×</span>
+                  <button onClick={() => update({ rounds: { ...w.rounds, [g.label]: Math.min(8, R + 1) } })} aria-label="More rounds">+</button>
+                </div>
+              </div>
+
+              {g.items.map((it, i) => {
+                const ex = exMap.get(it.exerciseId);
+                if (!ex) return null;
+                const sessions = hist.get(it.exerciseId) ?? [];
+                const sug = suggest(ex, it, sessions, increments);
+                const wkey = `${g.label}|${it.exerciseId}`;
+                const nWarm = w.warmups[wkey] ?? 0;
+                return (
+                  <div key={it.exerciseId + i} className="exercise">
+                    <div className="exercise-head">
+                      <Link to={`/exercise/${ex.id}`} className="exercise-name">
+                        <span className="exercise-tag">{g.label}{i + 1}</span>
+                        {ex.name}
+                      </Link>
+                      <div className="exercise-sub">
+                        <span>{target(it, ex)}</span>
+                        <Badge s={sug} unit={unit} />
+                      </div>
+                    </div>
+                    <div className="set-head">
+                      <span>Set</span><span>Last</span>
+                      <span>{ex.type === 'duration' ? (ex.perSide || it.perSide ? 'Left' : 'Sec') : ex.type === 'reps_only' ? `+${unit}` : unit}</span>
+                      <span>{ex.type === 'duration' ? (ex.perSide || it.perSide ? 'Right' : '') : 'Reps'}</span>
+                      <span />
+                    </div>
+                    {Array.from({ length: nWarm }, (_, k) => {
+                      const key = `W|${g.label}|${it.exerciseId}|${k + 1}`;
+                      const l = logged.get(key);
+                      return (
+                        <SetRow key={key + (l?.id ?? '')} label="W" warmup type={ex.type} perSide={ex.perSide || it.perSide}
+                          unit={unit} placeholder={{}} logged={l}
+                          onCheck={(v) => log(null, g, it.exerciseId, k + 1, true, v)}
+                          onUncheck={() => l && db.sets.delete(l.id!)}
+                          onEdit={(v) => l && db.sets.update(l.id!, v)} />
+                      );
+                    })}
+                    {Array.from({ length: R }, (_, k) => {
+                      const round = k + 1;
+                      const key = slotKey(g.label, it.exerciseId, round);
+                      const l = logged.get(key);
+                      const slot = slots.find((s) => s.group === g.label && s.exerciseId === it.exerciseId && s.round === round) ?? null;
+                      const last = sessions[0]?.find((s) => s.round === round);
+                      return (
+                        <SetRow key={key + (l?.id ?? '')} id={rowId(g.label, it.exerciseId, round)} label={String(round)}
+                          type={ex.type} perSide={ex.perSide || it.perSide} unit={unit}
+                          prev={last ? prevText(last, ex, unit) : undefined}
+                          placeholder={placeholder(ex, it, round, sug, sessions, logged, g.label)}
+                          logged={l} isNext={!l && slot === next}
+                          onCheck={(v) => log(slot, g, it.exerciseId, round, false, v)}
+                          onUncheck={() => l && db.sets.delete(l.id!)}
+                          onEdit={(v) => l && db.sets.update(l.id!, v)} />
+                      );
+                    })}
+                    <button className="add-warmup" onClick={() => update({ warmups: { ...w.warmups, [wkey]: nWarm + 1 } })}>
+                      <IconPlus size={14} /> Warm-up set
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+        <div className="workout-end">
+          <button className="btn btn-primary btn-block" onClick={finish}>Finish workout</button>
+        </div>
+      </main>
+
+      {w.restEndsAt && w.restEndsAt > Date.now() - 1000 && (
+        <RestTimer
+          endsAt={w.restEndsAt}
+          total={w.restTotalSec ?? 0}
+          onAdd={(s) => update({ restEndsAt: (w.restEndsAt ?? Date.now()) + s * 1000, restTotalSec: (w.restTotalSec ?? 0) + s })}
+          onDone={clearRest}
+        />
+      )}
+    </div>
+  );
+}
+
+const rowId = (g: string, ex: string, r: number) => `set-${g}-${ex}-${r}`;
+
+function target(it: RoutineItem, ex: Exercise) {
+  if (ex.type === 'duration') return `${it.durationSec ?? 30}s${ex.perSide || it.perSide ? ' each side' : ''}`;
+  if (it.repMin != null && it.repMax != null) return `${it.repMin}–${it.repMax} reps`;
+  return '';
+}
+
+function prevText(s: SetLog, ex: Exercise, unit: 'lbs' | 'kg') {
+  if (ex.type === 'duration') return s.secondsR != null ? `${s.seconds}s / ${s.secondsR}s` : `${s.seconds}s`;
+  if (ex.type === 'reps_only') return s.weight ? `+${fmtWeight(s.weight, unit)} × ${s.reps}` : `${s.reps}`;
+  return `${fmtWeight(s.weight, unit)} × ${s.reps}`;
+}
+
+function placeholder(
+  ex: Exercise, it: RoutineItem, round: number, sug: Suggestion,
+  sessions: SetLog[][], logged: Map<string, SetLog>, group: string,
+): SetValues {
+  const last = sessions[0];
+  const same = last?.find((s) => s.round === round);
+  const earlier = logged.get(slotKey(group, ex.id, round - 1));
+  if (ex.type === 'duration') {
+    return {
+      seconds: same?.seconds ?? earlier?.seconds ?? it.durationSec ?? null,
+      secondsR: same?.secondsR ?? earlier?.secondsR ?? it.durationSec ?? null,
+    };
+  }
+  const changed = sug.kind === 'increase' || sug.kind === 'decrease';
+  const weight = changed ? sug.weight : same?.weight ?? last?.[last.length - 1]?.weight ?? earlier?.weight ?? null;
+  const reps = sug.kind === 'increase' ? it.repMin ?? null : same?.reps ?? earlier?.reps ?? null;
+  return { weight, reps };
+}
+
+function Badge({ s, unit }: { s: Suggestion; unit: 'lbs' | 'kg' }) {
+  if (s.kind === 'increase') return <span className="badge up">↑ Increase to {fmtWeight(s.weight, unit)} {unit}</span>;
+  if (s.kind === 'decrease') return <span className="badge down">↓ Reduce to {fmtWeight(s.weight, unit)} {unit}</span>;
+  if (s.kind === 'keep') return <span className="badge keep">Add reps</span>;
+  return null;
+}
+
+function Summary({ s, name, unit, onDone }: { s: WorkoutSummary; name: string; unit: 'lbs' | 'kg'; onDone: () => void }) {
+  return (
+    <main className="screen summary">
+      <div className="summary-check"><IconCheck size={40} /></div>
+      <h1>Workout complete</h1>
+      <p className="muted">{name}</p>
+      <div className="stats">
+        <div><b>{fmtMinutes(s.durationSec)}</b><span>Duration</span></div>
+        <div><b>{s.workingSets}</b><span>Sets</span></div>
+        <div><b>{fmtVolume(s.volume, unit)}</b><span>{unit} volume</span></div>
+      </div>
+      {s.prs.length > 0 && (
+        <div className="card prs">
+          <h2>New records</h2>
+          {s.prs.map((p) => <div key={p} className="pr">🏆 {p}</div>)}
+        </div>
+      )}
+      <button className="btn btn-primary btn-block" onClick={onDone}>Done</button>
+    </main>
+  );
+}
