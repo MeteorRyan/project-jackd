@@ -1,0 +1,140 @@
+{
+  "settings": {
+    "weightUnit": "lbs",
+    "defaultRounds": 3,
+    "repsInReserve": "2-3",
+    "supersetTransitionSec": [0, 20],
+    "restTimerStarts": "after_last_exercise_in_group",
+    "warmup": "3-5 minutes plus lighter sets (warm-up sets are logged but not counted as working sets)",
+    "progressionMethod": "double_progression",
+    "increments": {
+      "upper": { "min": 2.5, "max": 5 },
+      "lower": { "min": 5, "max": 10 }
+    },
+    "trainToFailure": false,
+    "mandatoryWorkoutsPerWeek": 4,
+    "optionalWorkoutsPerWeek": 1
+  },
+
+  "schedule": [
+    { "day": "mon", "routineId": "01" },
+    { "day": "tue", "routineId": "02" },
+    { "day": "wed", "routineId": null, "label": "Active Recovery" },
+    { "day": "thu", "routineId": "03" },
+    { "day": "fri", "routineId": "04" },
+    { "day": "sat", "routineId": "05", "optional": true },
+    { "day": "sun", "routineId": null, "label": "Full Recovery" }
+  ],
+
+  "exercises": [
+    { "id": "incline-db-press",      "name": "Incline dumbbell press",  "region": "upper", "equipment": "dumbbell",   "muscles": ["chest", "front_delts"], "type": "weight_reps" },
+    { "id": "lat-pulldown",          "name": "Lat pulldown",            "region": "upper", "equipment": "cable",      "muscles": ["back"],                 "type": "weight_reps" },
+    { "id": "machine-chest-press",   "name": "Machine chest press",     "region": "upper", "equipment": "machine",    "muscles": ["chest"],                "type": "weight_reps" },
+    { "id": "seated-cable-row",      "name": "Seated cable row",        "region": "upper", "equipment": "cable",      "muscles": ["back"],                 "type": "weight_reps" },
+    { "id": "db-lateral-raise",      "name": "Dumbbell lateral raise",  "region": "upper", "equipment": "dumbbell",   "muscles": ["lateral_delts"],        "type": "weight_reps" },
+    { "id": "reverse-pec-deck",      "name": "Reverse pec deck",        "region": "upper", "equipment": "machine",    "muscles": ["rear_delts"],           "type": "weight_reps" },
+    { "id": "db-shoulder-press",     "name": "Dumbbell shoulder press", "region": "upper", "equipment": "dumbbell",   "muscles": ["front_delts"],          "type": "weight_reps" },
+    { "id": "cable-chest-fly",       "name": "Cable chest fly",         "region": "upper", "equipment": "cable",      "muscles": ["chest"],                "type": "weight_reps" },
+    { "id": "db-biceps-curl",        "name": "Dumbbell biceps curl",    "region": "upper", "equipment": "dumbbell",   "muscles": ["biceps"],               "type": "weight_reps" },
+    { "id": "db-hammer-curl",        "name": "Dumbbell hammer curl",    "region": "upper", "equipment": "dumbbell",   "muscles": ["biceps"],               "type": "weight_reps" },
+    { "id": "rope-triceps-pushdown", "name": "Rope triceps pushdown",   "region": "upper", "equipment": "cable",      "muscles": ["triceps"],              "type": "weight_reps" },
+    { "id": "leg-press",             "name": "Leg press",               "region": "lower", "equipment": "machine",    "muscles": ["quads", "glutes"],      "type": "weight_reps" },
+    { "id": "seated-leg-curl",       "name": "Seated leg curl",         "region": "lower", "equipment": "machine",    "muscles": ["hamstrings"],           "type": "weight_reps" },
+    { "id": "leg-extension",         "name": "Leg extension",           "region": "lower", "equipment": "machine",    "muscles": ["quads"],                "type": "weight_reps" },
+    { "id": "hip-thrust",            "name": "Hip thrust",              "region": "lower", "equipment": "barbell",    "muscles": ["glutes"],               "type": "weight_reps" },
+    { "id": "standing-calf-raise",   "name": "Standing calf raise",     "region": "lower", "equipment": "machine",    "muscles": ["calves"],               "type": "weight_reps" },
+    { "id": "reverse-crunch",        "name": "Reverse crunch",          "region": "core",  "equipment": "bodyweight", "muscles": ["core"],                 "type": "reps_only" },
+    { "id": "hanging-knee-raise",    "name": "Hanging knee raise",      "region": "core",  "equipment": "bodyweight", "muscles": ["core"],                 "type": "reps_only" },
+    { "id": "side-plank",            "name": "Side plank",              "region": "core",  "equipment": "bodyweight", "muscles": ["core"],                 "type": "duration", "perSide": true }
+  ],
+
+  "routines": [
+    {
+      "id": "01", "name": "Upper A — Chest & Back", "day": "mon", "estMinutes": [30, 35],
+      "groups": [
+        { "label": "A", "rounds": 3, "restSec": 120, "items": [
+          { "exerciseId": "incline-db-press", "repMin": 8, "repMax": 12 },
+          { "exerciseId": "lat-pulldown",     "repMin": 8, "repMax": 12 } ] },
+        { "label": "B", "rounds": 3, "restSec": 90, "items": [
+          { "exerciseId": "machine-chest-press", "repMin": 8, "repMax": 12 },
+          { "exerciseId": "seated-cable-row",    "repMin": 8, "repMax": 12 } ] },
+        { "label": "C", "rounds": 3, "restSec": 60, "items": [
+          { "exerciseId": "db-lateral-raise", "repMin": 12, "repMax": 20 },
+          { "exerciseId": "reverse-pec-deck", "repMin": 12, "repMax": 15 } ] }
+      ]
+    },
+    {
+      "id": "02", "name": "Lower A — Legs & Core", "day": "tue", "estMinutes": [25, 30],
+      "groups": [
+        { "label": "A", "rounds": 3, "restSec": 120, "items": [
+          { "exerciseId": "leg-press",      "repMin": 8,  "repMax": 12 },
+          { "exerciseId": "reverse-crunch", "repMin": 12, "repMax": 15 } ] },
+        { "label": "B", "rounds": 3, "restSec": 90, "items": [
+          { "exerciseId": "seated-leg-curl",     "repMin": 10, "repMax": 15 },
+          { "exerciseId": "standing-calf-raise", "repMin": 12, "repMax": 20 } ] },
+        { "label": "C", "rounds": 3, "restSec": 60, "items": [
+          { "exerciseId": "leg-extension", "repMin": 10, "repMax": 15 },
+          { "exerciseId": "side-plank",    "durationSec": 30, "perSide": true } ] }
+      ]
+    },
+    {
+      "id": "03", "name": "Upper B — Shoulders & Torso", "day": "thu", "estMinutes": [30, 35],
+      "groups": [
+        { "label": "A", "rounds": 3, "restSec": 120, "items": [
+          { "exerciseId": "incline-db-press", "repMin": 8, "repMax": 12 },
+          { "exerciseId": "seated-cable-row", "repMin": 8, "repMax": 12 } ] },
+        { "label": "B", "rounds": 3, "restSec": 90, "items": [
+          { "exerciseId": "db-shoulder-press", "repMin": 8, "repMax": 12 },
+          { "exerciseId": "lat-pulldown",      "repMin": 8, "repMax": 12 } ] },
+        { "label": "C", "rounds": 3, "restSec": 60, "items": [
+          { "exerciseId": "db-lateral-raise", "repMin": 12, "repMax": 20 },
+          { "exerciseId": "reverse-pec-deck", "repMin": 12, "repMax": 15 } ] }
+      ]
+    },
+    {
+      "id": "04", "name": "Lower B — Legs, Arms & Core", "day": "fri", "estMinutes": [30, 35],
+      "groups": [
+        { "label": "A", "rounds": 3, "restSec": 120, "items": [
+          { "exerciseId": "leg-press",      "repMin": 8,  "repMax": 12 },
+          { "exerciseId": "db-biceps-curl", "repMin": 10, "repMax": 12 } ] },
+        { "label": "B", "rounds": 3, "restSec": 90, "items": [
+          { "exerciseId": "hip-thrust",            "repMin": 10, "repMax": 12 },
+          { "exerciseId": "rope-triceps-pushdown", "repMin": 10, "repMax": 15 } ] },
+        { "label": "C", "rounds": 3, "restSec": 60, "items": [
+          { "exerciseId": "seated-leg-curl",    "repMin": 10, "repMax": 15 },
+          { "exerciseId": "hanging-knee-raise", "repMin": 10, "repMax": 15 } ] },
+        { "label": "D", "rounds": 3, "restSec": 60, "items": [
+          { "exerciseId": "standing-calf-raise", "repMin": 12, "repMax": 20 },
+          { "exerciseId": "reverse-crunch",      "repMin": 12, "repMax": 15 } ] }
+      ]
+    },
+    {
+      "id": "05", "name": "Aesthetic Specialization", "day": "sat", "optional": true, "estMinutes": [25, 30],
+      "groups": [
+        { "label": "A", "rounds": 3, "restSec": 90, "items": [
+          { "exerciseId": "incline-db-press", "repMin": 10, "repMax": 12 },
+          { "exerciseId": "lat-pulldown",     "repMin": 10, "repMax": 12 } ] },
+        { "label": "B", "rounds": 3, "restSec": 60, "items": [
+          { "exerciseId": "db-lateral-raise", "repMin": 15, "repMax": 20 },
+          { "exerciseId": "cable-chest-fly",  "repMin": 12, "repMax": 15 } ] },
+        { "label": "C", "rounds": 3, "restSec": 60, "items": [
+          { "exerciseId": "db-hammer-curl",        "repMin": 10, "repMax": 15 },
+          { "exerciseId": "rope-triceps-pushdown", "repMin": 10, "repMax": 15 } ] }
+      ]
+    },
+    {
+      "id": "06", "name": "Vanity Pump", "day": null, "onDemand": true, "note": "Pre-event", "estMinutes": [20, 25],
+      "groups": [
+        { "label": "A", "rounds": 3, "restSec": 45, "items": [
+          { "exerciseId": "incline-db-press", "repMin": 12, "repMax": 15 },
+          { "exerciseId": "lat-pulldown",     "repMin": 12, "repMax": 15 } ] },
+        { "label": "B", "rounds": 3, "restSec": 45, "items": [
+          { "exerciseId": "db-lateral-raise", "repMin": 15, "repMax": 20 },
+          { "exerciseId": "cable-chest-fly",  "repMin": 15, "repMax": 20 } ] },
+        { "label": "C", "rounds": 3, "restSec": 45, "items": [
+          { "exerciseId": "db-biceps-curl",        "repMin": 12, "repMax": 15 },
+          { "exerciseId": "rope-triceps-pushdown", "repMin": 15, "repMax": 20 } ] }
+      ]
+    }
+  ]
+}
