@@ -2,7 +2,7 @@
 
 A simple, offline workout tracker for Android, built around one training program ([program.json](program.json)). See [SPEC.md](SPEC.md).
 
-- Vite + React + TypeScript, Dexie (IndexedDB), installable PWA
+- Vite + React + TypeScript, Dexie (IndexedDB), installable PWA, hosted on GitHub Pages (auto-deploys on push to main)
 - All data stays on the phone. Back it up from Settings → Export backup.
 
 ```sh
