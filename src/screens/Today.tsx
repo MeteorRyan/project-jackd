@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
 import { IconChevron } from '../components/Icons';
-import { useSettings } from '../hooks';
+import { useNow, useSettings } from '../hooks';
 import { db } from '../lib/db';
 import { workingSetTotal } from '../lib/sequence';
 import { DAY_KEYS, todayKey, weekStart } from '../lib/stats';
@@ -18,6 +18,7 @@ export default function Today() {
   const routines = useLiveQuery(() => db.routines.toArray(), [], []);
   const schedule = useLiveQuery(() => db.schedule.toArray(), [], []);
   const active = useLiveQuery(() => getActiveWorkout());
+  const now = useNow(1000, !!active);
   const ws = weekStart(Date.now());
   const weekDone = useLiveQuery(
     () => db.workouts.where('startedAt').between(ws, ws + 7 * DAY).filter((w) => w.status === 'done').toArray(),
@@ -51,7 +52,7 @@ export default function Today() {
 
       {active ? (
         <button className="hero hero-active" onClick={() => nav('/workout')}>
-          <span className="hero-tag">In progress · {fmtDuration((Date.now() - active.startedAt) / 1000)}</span>
+          <span className="hero-tag">In progress · {fmtDuration((now - active.startedAt) / 1000)}</span>
           <span className="hero-title">{active.routine.name}</span>
           <span className="hero-cta">Resume workout</span>
         </button>
@@ -99,12 +100,13 @@ export default function Today() {
         </Link>
       )}
 
-      <h2 className="section-title">{routine && !active ? 'Other routines' : 'Routines'}</h2>
+      {!active && (<>
+      <h2 className="section-title">{routine ? 'Other routines' : 'Routines'}</h2>
       <div className="list">
         {routines
-          .filter((r) => r.id !== routine?.id || !!active)
+          .filter((r) => r.id !== routine?.id)
           .map((r: Routine) => (
-            <button key={r.id} className="list-row" disabled={!!active} onClick={() => go(r.id)}>
+            <button key={r.id} className="list-row" onClick={() => go(r.id)}>
               <span>
                 <span className="row-title">{r.name}</span>
                 <span className="row-sub">
@@ -117,7 +119,7 @@ export default function Today() {
             </button>
           ))}
       </div>
-      {!!active && <p className="hint">Finish or discard the current workout to start another.</p>}
+      </>)}
     </main>
   );
 }

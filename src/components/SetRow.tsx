@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { fmtWeight, parseIntSafe, parseWeight } from '../lib/units';
 import type { ExerciseType, SetLog, Unit } from '../types';
-import { IconCheck } from './Icons';
+import { IconCheck, IconTrash } from './Icons';
 
 export interface SetValues {
   weight?: number | null;
@@ -21,6 +21,8 @@ interface Props {
   logged?: SetLog;
   isNext?: boolean;
   warmup?: boolean;
+  /** 'edit' = past workout: no "Last" column, trash instead of ✓. */
+  mode?: 'log' | 'edit';
   onCheck: (v: SetValues) => void;
   onUncheck: () => void;
   onEdit: (v: SetValues) => void;
@@ -32,16 +34,22 @@ const str = (n: number | null | undefined) => (n == null ? '' : String(n));
 export default function SetRow(p: Props) {
   const { type, unit, logged } = p;
   const timed = type === 'duration';
-  const [a, setA] = useState(() =>
-    logged ? (timed ? str(logged.seconds) : fmtWeight(logged.weight, unit)) : '',
-  );
-  const [b, setB] = useState(() => (logged ? (timed ? str(logged.secondsR) : str(logged.reps)) : ''));
+  const edit = p.mode === 'edit';
+  const fromLog = (l?: SetLog): [string, string] =>
+    l ? (timed ? [str(l.seconds), str(l.secondsR)] : [fmtWeight(l.weight, unit), str(l.reps)]) : ['', ''];
+  const [a, setA] = useState(() => fromLog(logged)[0]);
+  const [b, setB] = useState(() => fromLog(logged)[1]);
   const refA = useRef<HTMLInputElement>(null);
   const refB = useRef<HTMLInputElement>(null);
 
   const phA = timed ? str(p.placeholder.seconds) : fmtWeight(p.placeholder.weight, unit);
   const phB = timed ? str(p.placeholder.secondsR) : str(p.placeholder.reps);
   const showB = !timed || p.perSide;
+
+  const focus = (r: React.RefObject<HTMLInputElement>) => {
+    r.current?.focus();
+    return null;
+  };
 
   const read = (): SetValues | null => {
     const va = a !== '' ? a : phA;
@@ -60,15 +68,18 @@ export default function SetRow(p: Props) {
     return { weight, reps };
   };
 
-  const focus = (r: React.RefObject<HTMLInputElement>) => {
-    r.current?.focus();
-    return null;
-  };
-
   const toggle = () => {
-    if (logged) return p.onUncheck();
+    if (logged) {
+      // Keep the values in the row, so tapping ✓ again restores the set exactly.
+      const [la, lb] = fromLog(logged);
+      setA(la);
+      setB(lb);
+      return p.onUncheck();
+    }
     const v = read();
     if (!v) return;
+    if (a === '') setA(phA);
+    if (b === '' && showB) setB(phB);
     (document.activeElement as HTMLElement | null)?.blur();
     p.onCheck(v);
   };
@@ -79,14 +90,14 @@ export default function SetRow(p: Props) {
     if (v) p.onEdit(v);
   };
 
-  const cls = ['set-row', logged && 'is-done', p.isNext && 'is-next', p.warmup && 'is-warmup']
+  const cls = ['set-row', logged && 'is-done', p.isNext && 'is-next', p.warmup && 'is-warmup', edit && 'compact']
     .filter(Boolean)
     .join(' ');
 
   return (
     <div className={cls} id={p.id}>
       <span className="set-label">{p.label}</span>
-      <span className="set-prev">{p.prev ?? '—'}</span>
+      {!edit && <span className="set-prev">{p.prev ?? '—'}</span>}
       <input
         ref={refA}
         className="set-input"
@@ -113,9 +124,15 @@ export default function SetRow(p: Props) {
       ) : (
         <span />
       )}
-      <button className="set-check" onClick={toggle} aria-label={logged ? 'Undo set' : 'Log set'}>
-        <IconCheck size={26} />
-      </button>
+      {edit ? (
+        <button className="set-check set-delete" onClick={p.onUncheck} aria-label="Delete set">
+          <IconTrash size={20} />
+        </button>
+      ) : (
+        <button className="set-check" onClick={toggle} aria-label={logged ? 'Undo set' : 'Log set'}>
+          <IconCheck size={26} />
+        </button>
+      )}
     </div>
   );
 }

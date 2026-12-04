@@ -54,7 +54,6 @@ export default function HistoryDetail() {
         <div><b>{w.summary?.workingSets ?? 0}</b><span>Sets</span></div>
         <div><b>{fmtVolume(w.summary?.volume ?? 0, unit)}</b><span>{unit} volume</span></div>
       </div>
-      <p className="hint">Edit a value and tap away to save. Tap ✓ to delete a set.</p>
 
       {order.map((k) => {
         const [group, exId] = k.split('|');
@@ -65,9 +64,15 @@ export default function HistoryDetail() {
         return (
           <section key={k} className="exercise card">
             <Link to={`/exercise/${ex.id}`} className="exercise-name"><span className="exercise-tag">{group}</span>{ex.name}</Link>
+            <div className="set-head compact">
+              <span>Set</span>
+              <span>{ex.type === 'duration' ? (ex.perSide ? 'Left' : 'Sec') : ex.type === 'reps_only' ? `+${unit}` : unit}</span>
+              <span>{ex.type === 'duration' ? (ex.perSide ? 'Right' : '') : 'Reps'}</span>
+              <span />
+            </div>
             {mine.map((s) => (
               <SetRow key={`${s.id}-${s.weight}-${s.reps}-${s.seconds}-${s.secondsR}`} label={s.warmup ? 'W' : String(s.round)} warmup={s.warmup}
-                type={ex.type} perSide={ex.perSide} unit={unit} placeholder={{}} logged={s} prev=""
+                type={ex.type} perSide={ex.perSide} unit={unit} placeholder={{}} logged={s} mode="edit"
                 onCheck={() => {}} onUncheck={() => remove(s)} onEdit={(v) => edit(s, v)} />
             ))}
           </section>

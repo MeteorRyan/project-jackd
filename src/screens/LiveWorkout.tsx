@@ -42,9 +42,11 @@ export default function LiveWorkout() {
   const next = slots.find((s) => !logged.has(slotKey(s.group, s.exerciseId, s.round)));
   const nextId = next ? rowId(next.group, next.exerciseId, next.round) : '';
 
+  const allDone = slots.length > 0 && !next;
   useEffect(() => {
     if (nextId) document.getElementById(nextId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [nextId]);
+    else if (allDone) document.querySelector('.workout-end')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [nextId, allDone]);
 
   const clearRest = useCallback(() => {
     if (w?.id) db.workouts.update(w.id, { restEndsAt: null });
@@ -60,6 +62,16 @@ export default function LiveWorkout() {
   const canShorten = w.routine.groups.some((g) => roundsFor(w.routine, w.rounds, g.label) > 2);
 
   const update = (patch: Partial<Workout>) => db.workouts.update(id, patch);
+
+  /** Never hide rounds that already have logged sets. */
+  const minRounds = (label: string) =>
+    Math.max(1, ...sets.filter((s) => s.group === label && !s.warmup).map((s) => s.round));
+
+  const unlog = async (l: SetLog) => {
+    const latest = sets.reduce((m, s) => Math.max(m, s.completedAt), 0);
+    await db.sets.delete(l.id!);
+    if (l.completedAt === latest && w.restEndsAt && w.restEndsAt > Date.now()) clearRest();
+  };
 
   const log = async (slot: Slot | null, g: Group, exId: string, round: number, warmup: boolean, v: SetValues) => {
     await db.sets.add({
@@ -91,7 +103,7 @@ export default function LiveWorkout() {
 
   const shortenAll = () => {
     const rounds: Record<string, number> = {};
-    for (const g of w.routine.groups) rounds[g.label] = Math.min(2, g.rounds);
+    for (const g of w.routine.groups) rounds[g.label] = Math.max(minRounds(g.label), Math.min(2, g.rounds));
     update({ rounds });
   };
 
@@ -129,7 +141,8 @@ export default function LiveWorkout() {
                   </button>
                 )}
                 <div className="stepper" aria-label="Rounds">
-                  <button onClick={() => update({ rounds: { ...w.rounds, [g.label]: Math.max(1, R - 1) } })} aria-label="Fewer rounds">−</button>
+                  <button onClick={() => update({ rounds: { ...w.rounds, [g.label]: Math.max(minRounds(g.label), R - 1) } })}
+                    disabled={R <= minRounds(g.label)} aria-label="Fewer rounds">−</button>
                   <span>{R}×</span>
                   <button onClick={() => update({ rounds: { ...w.rounds, [g.label]: Math.min(8, R + 1) } })} aria-label="More rounds">+</button>
                 </div>
@@ -164,10 +177,10 @@ export default function LiveWorkout() {
                       const key = `W|${g.label}|${it.exerciseId}|${k + 1}`;
                       const l = logged.get(key);
                       return (
-                        <SetRow key={key + (l?.id ?? '')} label="W" warmup type={ex.type} perSide={ex.perSide || it.perSide}
+                        <SetRow key={key} label="W" warmup type={ex.type} perSide={ex.perSide || it.perSide}
                           unit={unit} placeholder={{}} logged={l}
                           onCheck={(v) => log(null, g, it.exerciseId, k + 1, true, v)}
-                          onUncheck={() => l && db.sets.delete(l.id!)}
+                          onUncheck={() => l && unlog(l)}
                           onEdit={(v) => l && db.sets.update(l.id!, v)} />
                       );
                     })}
@@ -178,13 +191,13 @@ export default function LiveWorkout() {
                       const slot = slots.find((s) => s.group === g.label && s.exerciseId === it.exerciseId && s.round === round) ?? null;
                       const last = sessions[0]?.find((s) => s.round === round);
                       return (
-                        <SetRow key={key + (l?.id ?? '')} id={rowId(g.label, it.exerciseId, round)} label={String(round)}
+                        <SetRow key={key} id={rowId(g.label, it.exerciseId, round)} label={String(round)}
                           type={ex.type} perSide={ex.perSide || it.perSide} unit={unit}
                           prev={last ? prevText(last, ex, unit) : undefined}
                           placeholder={placeholder(ex, it, round, sug, sessions, logged, g.label)}
                           logged={l} isNext={!l && slot === next}
                           onCheck={(v) => log(slot, g, it.exerciseId, round, false, v)}
-                          onUncheck={() => l && db.sets.delete(l.id!)}
+                          onUncheck={() => l && unlog(l)}
                           onEdit={(v) => l && db.sets.update(l.id!, v)} />
                       );
                     })}
@@ -234,7 +247,8 @@ function placeholder(
 ): SetValues {
   const last = sessions[0];
   const same = last?.find((s) => s.round === round);
-  const earlier = logged.get(slotKey(group, ex.id, round - 1));
+  let earlier: SetLog | undefined;
+  for (let r = round - 1; r >= 1 && !earlier; r--) earlier = logged.get(slotKey(group, ex.id, r));
   if (ex.type === 'duration') {
     return {
       seconds: same?.seconds ?? earlier?.seconds ?? it.durationSec ?? null,
@@ -242,7 +256,8 @@ function placeholder(
     };
   }
   const changed = sug.kind === 'increase' || sug.kind === 'decrease';
-  const weight = changed ? sug.weight : same?.weight ?? last?.[last.length - 1]?.weight ?? earlier?.weight ?? null;
+  // What you just lifted wins, so changing weight on set 1 carries through the exercise.
+  const weight = earlier?.weight ?? (changed ? sug.weight : same?.weight ?? last?.[last.length - 1]?.weight ?? null);
   const reps = sug.kind === 'increase' ? it.repMin ?? null : same?.reps ?? earlier?.reps ?? null;
   return { weight, reps };
 }
