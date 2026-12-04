@@ -5,8 +5,10 @@ import { IconChevron } from '../components/Icons';
 import { useSettings } from '../hooks';
 import { exportBackup, importBackup } from '../lib/backup';
 import { db } from '../lib/db';
+import { funFacts } from '../lib/funfacts';
 import { resetProgram } from '../lib/seed';
 import { DAY_KEYS } from '../lib/stats';
+import { allTimeTotals } from '../lib/workouts';
 import type { DayKey } from '../types';
 
 const DAY_NAMES: Record<DayKey, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
@@ -15,6 +17,7 @@ export default function Settings() {
   const settings = useSettings();
   const routines = useLiveQuery(() => db.routines.toArray(), [], []);
   const schedule = useLiveQuery(() => db.schedule.toArray(), [], []);
+  const facts = useLiveQuery(async () => funFacts(await allTimeTotals(), settings?.weightUnit), [settings?.weightUnit], []);
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
 
@@ -49,6 +52,7 @@ export default function Settings() {
   return (
     <main className="screen">
       <header className="page-head"><h1>Settings</h1></header>
+
 
       <h2 className="section-title">Units</h2>
       <div className="segmented">
@@ -98,6 +102,19 @@ export default function Settings() {
 
       <h2 className="section-title">Program</h2>
       <button className="btn btn-ghost btn-block danger" onClick={onReset}>Reset program to default</button>
+
+      <section className="card card-accent">
+        <h2 className="accent-title">Fun facts</h2>
+        {facts.length === 0 ? (
+          <p className="hint">Finish your first workout to unlock some very scientific comparisons.</p>
+        ) : (
+          <ul className="facts-list">
+            {facts.map((f) => (
+              <li key={f.text}><span className="facts-emoji" aria-hidden="true">{f.emoji}</span><span>{f.text}</span></li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {msg && <div className="toast">{msg}</div>}
     </main>

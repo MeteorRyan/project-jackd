@@ -333,8 +333,8 @@ function Summary({ s, name, unit, onDone }: { s: WorkoutSummary; name: string; u
         <div><b>{fmtVolume(s.volume, unit)}</b><span>{unit} volume</span></div>
       </div>
       {s.prs.length > 0 && (
-        <div className="card prs">
-          <h2>New records</h2>
+        <div className="card card-accent prs">
+          <h2 className="accent-title">New records</h2>
           {s.prs.map((p) => <div key={p} className="pr">🏆 {p}</div>)}
         </div>
       )}

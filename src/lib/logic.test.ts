@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, Routine, SetLog } from '../types';
+import { compare, funFacts } from './funfacts';
 import { effectiveSuggestion, prefill, type Session } from './prefill';
 import { suggest } from './progression';
 import { buildSlots, workingSetTotal } from './sequence';
@@ -109,5 +110,21 @@ describe('prefill', () => {
     const inc = { kind: 'increase', weight: 52.5 } as const;
     expect(effectiveSuggestion(inc, routineLast, session('other', 9, [])).kind).toBe('none');
     expect(effectiveSuggestion(inc, routineLast, session('r', 5, []))).toEqual(inc);
+  });
+});
+
+describe('fun facts', () => {
+  it('compares with the biggest thing lifted at least once', () => {
+    expect(compare(4_400).label).toBe('a Volvo XC90');
+    expect(compare(13_000).label).toBe('an African elephant');
+    expect(compare(320_000).label).toBe('2 houses');
+    expect(compare(8).label).toBe('part of a Thanksgiving turkey');
+  });
+  it('says nothing before the first workout, and builds facts after', () => {
+    expect(funFacts({ workouts: 0, totalVolume: 0, lastVolume: 0, sets: 0, reps: 0, trainingSec: 0, holdSec: 0, heaviest: 0 })).toEqual([]);
+    const f = funFacts({ workouts: 12, totalVolume: 330_000, lastVolume: 4_500, sets: 200, reps: 2_000, trainingSec: 6 * 3600, holdSec: 600, heaviest: 120 });
+    expect(f[0].text).toContain('2.1 houses');
+    expect(f[1].text).toContain('Volvo XC90');
+    expect(f.length).toBe(7);
   });
 });

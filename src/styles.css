@@ -230,7 +230,7 @@ input, select { -webkit-appearance: none; appearance: none; }
 .group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 10px 8px; display: flex; flex-direction: column; gap: 4px; }
 .group-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; flex-wrap: wrap; }
 .group-label {
-  width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none;
+  width: 36px; height: 36px; border-radius: var(--radius-sm); display: grid; place-items: center; flex: none;
   background: var(--accent); color: var(--accent-ink); font-family: var(--font-display); font-weight: 700; font-size: 17px;
 }
 .group-rest { color: var(--muted); font-size: 13px; margin-right: auto; font-variant-numeric: tabular-nums; }
@@ -340,8 +340,9 @@ input, select { -webkit-appearance: none; appearance: none; }
 }
 .stats b { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .stats span { color: var(--muted); font-size: 12px; }
-.prs { width: 100%; text-align: left; border-color: rgba(200, 245, 60, 0.2); background: linear-gradient(160deg, var(--hero-from), var(--surface)); }
-.prs h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); margin-bottom: 8px; }
+.card-accent { border-color: rgba(200, 245, 60, 0.18); background: linear-gradient(160deg, var(--hero-from), var(--surface) 70%); }
+.accent-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); margin-bottom: 10px; }
+.prs { width: 100%; text-align: left; }
 .pr { padding: 6px 0; font-weight: 600; }
 
 /* Sub-screens */
@@ -410,3 +411,8 @@ input, select { -webkit-appearance: none; appearance: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Fun facts */
+.facts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.facts-list li { display: flex; gap: 12px; align-items: center; font-size: 15px; line-height: 1.4; }
+.facts-emoji { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-size: 19px; background: var(--surface-2); }

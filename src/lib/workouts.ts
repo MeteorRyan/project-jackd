@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import type { ProgramSettings, Routine, SetLog, Workout, WorkoutKind, WorkoutSummary } from '../types';
 import { db } from './db';
+import type { Totals } from './funfacts';
 import { effectiveSuggestion, type Session } from './prefill';
 import { suggest } from './progression';
 import { bestE1rm, volume, working } from './stats';
@@ -98,6 +99,24 @@ export async function routineChanges(routine: Routine, increments: ProgramSettin
     if (s.kind === 'decrease') down++;
   });
   return { up, down };
+}
+
+/** All-time numbers for the fun facts card (finished workouts, working sets only). */
+export async function allTimeTotals(): Promise<Totals> {
+  const done = await db.workouts.where('status').equals('done').toArray();
+  const ids = done.map((w) => w.id!);
+  const sets = working(await db.sets.where('workoutId').anyOf(ids).toArray());
+  const last = done.reduce<Workout | undefined>((a, w) => (!a || w.startedAt > a.startedAt ? w : a), undefined);
+  return {
+    workouts: done.length,
+    totalVolume: volume(sets),
+    lastVolume: last?.summary?.volume ?? 0,
+    sets: sets.length,
+    reps: sets.reduce((n, s) => n + (s.reps ?? 0), 0),
+    trainingSec: done.reduce((n, w) => n + (w.summary?.durationSec ?? 0), 0),
+    holdSec: sets.reduce((n, s) => n + (s.seconds ?? 0) + (s.secondsR ?? 0), 0),
+    heaviest: Math.max(0, ...sets.map((s) => s.weight ?? 0)),
+  };
 }
 
 export async function computeSummary(w: Workout, sets: SetLog[]): Promise<WorkoutSummary> {
