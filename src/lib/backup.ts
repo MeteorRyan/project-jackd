@@ -2,18 +2,38 @@ import { db } from './db';
 
 const TABLES = ['settings', 'exercises', 'routines', 'schedule', 'workouts', 'sets'] as const;
 
-export async function exportBackup() {
+/**
+ * Opens Android's share sheet (pick Google Drive) when available, otherwise downloads the file.
+ * Returns false if the person cancelled.
+ */
+export async function exportBackup(): Promise<boolean> {
   const tables: Record<string, unknown[]> = {};
   for (const t of TABLES) tables[t] = await db.table(t).toArray();
-  const blob = new Blob([JSON.stringify({ app: 'jackd', version: 1, exportedAt: Date.now(), tables })], {
-    type: 'application/json',
-  });
+  // Chrome on Android only shares certain file types, so the backup (JSON inside) is saved as .txt.
+  const name = `jackd-backup-${new Date().toISOString().slice(0, 10)}.txt`;
+  const json = JSON.stringify({ app: 'jackd', version: 1, exportedAt: Date.now(), tables });
+  const file = new File([json], name, { type: 'text/plain' });
+
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Jackd backup' });
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return false;
+      download(file);
+    }
+  } else {
+    download(file);
+  }
+  await db.settings.update('app', { lastBackupAt: Date.now() });
+  return true;
+}
+
+function download(file: File) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `jackd-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  await db.settings.update('app', { lastBackupAt: Date.now() });
 }
 
 /** Replace everything with the contents of a backup file. */

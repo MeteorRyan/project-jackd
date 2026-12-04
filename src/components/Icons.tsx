@@ -13,7 +13,8 @@ export const IconChart = ({ size = 24 }: P) =>
 export const IconSettings = ({ size = 24 }: P) =>
   svg(size, <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>);
 export const IconCheck = ({ size = 24 }: P) => svg(size, <path d="M5 12.5l4.5 4.5L19 7.5" />);
-export const IconBack = ({ size = 24 }: P) => svg(size, <path d="M15 18l-6-6 6-6" />);
+export const IconArrow = ({ size = 20 }: P) => svg(size, <path d="M5 12h14M13 6l6 6-6 6" />);
+export const IconBack =({ size = 24 }: P) => svg(size, <path d="M15 18l-6-6 6-6" />);
 export const IconChevron = ({ size = 20 }: P) => svg(size, <path d="M9 18l6-6-6-6" />);
 export const IconPlus = ({ size = 18 }: P) => svg(size, <path d="M12 5v14M5 12h14" />);
 export const IconClose = ({ size = 20 }: P) => svg(size, <path d="M18 6L6 18M6 6l12 12" />);

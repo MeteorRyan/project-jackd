@@ -1,13 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
-import { IconChevron } from '../components/Icons';
+import { IconArrow, IconCheck, IconChevron } from '../components/Icons';
 import { useNow, useSettings } from '../hooks';
 import { db } from '../lib/db';
+import { splitName } from '../lib/names';
 import { askNotificationPermission } from '../lib/notify';
 import { workingSetTotal } from '../lib/sequence';
 import { DAY_KEYS, todayKey, weekStart } from '../lib/stats';
 import { fmtDuration } from '../lib/units';
-import { getActiveWorkout, startWorkout } from '../lib/workouts';
+import { getActiveWorkout, routineChanges, startWorkout } from '../lib/workouts';
 import type { Routine } from '../types';
 
 const DAY_LETTER = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -32,6 +33,10 @@ export default function Today() {
   const todayIdx = DAY_KEYS.indexOf(today);
   const slot = schedule.find((s) => s.day === today);
   const routine = routines.find((r) => r.id === slot?.routineId);
+  const changes = useLiveQuery(
+    async () => (routine && settings ? routineChanges(routine, settings.program.increments) : null),
+    [routine, settings?.program],
+  );
 
   const go = async (id: string) => {
     askNotificationPermission(); // lets the rest timer buzz while the phone is locked
@@ -41,41 +46,55 @@ export default function Today() {
 
   const mandatory = weekDone.filter((w) => w.kind === 'mandatory').length;
   const optional = weekDone.filter((w) => w.kind === 'optional').length;
-  const p = settings?.program;
-  const backupDue =
-    doneCount > 0 && (!settings?.lastBackupAt || Date.now() - settings.lastBackupAt > 14 * DAY);
+  const mTarget = settings?.program.mandatoryWorkoutsPerWeek ?? 4;
+  const oTarget = settings?.program.optionalWorkoutsPerWeek ?? 1;
+  const backupDue = doneCount > 0 && (!settings?.lastBackupAt || Date.now() - settings.lastBackupAt > 14 * DAY);
 
   return (
     <main className="screen">
       <header className="page-head">
-        <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
+        <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
         <h1>Today</h1>
       </header>
 
       {active ? (
         <button className="hero hero-active" onClick={() => nav('/workout')}>
-          <span className="hero-tag">In progress · {fmtDuration((now - active.startedAt) / 1000)}</span>
-          <span className="hero-title">{active.routine.name}</span>
-          <span className="hero-cta">Resume workout</span>
+          <span className="hero-tag"><span className="pulse" /> In progress · {fmtDuration((now - active.startedAt) / 1000)}</span>
+          <HeroTitle name={active.routine.name} />
+          <span className="hero-cta">Resume <IconArrow /></span>
         </button>
       ) : routine ? (
         <button className="hero" onClick={() => go(routine.id)}>
           <span className="hero-tag">{routine.optional ? 'Optional workout' : "Today's workout"}</span>
-          <span className="hero-title">{routine.name}</span>
-          <span className="hero-meta">
-            {routine.estMinutes[0]}–{routine.estMinutes[1]} min · {workingSetTotal(routine)} working sets
+          <HeroTitle name={routine.name} />
+          <span className="hero-stats">
+            <span><b>{routine.estMinutes[0]}–{routine.estMinutes[1]}</b> min</span>
+            <span><b>{workingSetTotal(routine)}</b> sets</span>
           </span>
-          <span className="hero-cta">Start</span>
+          {!!changes && (changes.up > 0 || changes.down > 0) && (
+            <span className="hero-changes">
+              {changes.up > 0 && <span className="up">↑ {changes.up} weight {changes.up === 1 ? 'increase' : 'increases'}</span>}
+              {changes.down > 0 && <span className="down">↓ {changes.down} {changes.down === 1 ? 'reduction' : 'reductions'}</span>}
+            </span>
+          )}
+          <span className="hero-cta">Start workout <IconArrow /></span>
         </button>
       ) : (
         <div className="hero hero-rest">
           <span className="hero-tag">Recovery day</span>
-          <span className="hero-title">{slot?.label ?? 'Rest'}</span>
-          <span className="hero-meta">Pick any routine below to train anyway.</span>
+          <HeroTitle name={slot?.label ?? 'Rest'} />
+          <span className="hero-note">Rest up — or pick any routine below to train anyway.</span>
         </div>
       )}
 
       <section className="card week">
+        <div className="week-head">
+          <h2>This week</h2>
+          <span className="week-count">
+            <b>{Math.min(mandatory, mTarget)}</b>/{mTarget} done
+            {oTarget > 0 && <> · <b>{Math.min(optional, oTarget)}</b>/{oTarget} optional</>}
+          </span>
+        </div>
         <div className="week-strip">
           {DAY_KEYS.map((d, i) => {
             const s = schedule.find((x) => x.day === d);
@@ -84,50 +103,56 @@ export default function Today() {
             return (
               <div key={d} className={`day s-${state} ${i === todayIdx ? 'is-today' : ''}`}>
                 <span className="day-letter">{DAY_LETTER[i]}</span>
-                <span className="day-dot" />
+                <span className="day-dot">{done && <IconCheck size={14} />}</span>
               </div>
             );
           })}
         </div>
-        <p className="week-count">
-          Mandatory <b>{Math.min(mandatory, p?.mandatoryWorkoutsPerWeek ?? 4)}/{p?.mandatoryWorkoutsPerWeek ?? 4}</b>
-          <span className="sep">·</span>
-          Optional <b>{Math.min(optional, p?.optionalWorkoutsPerWeek ?? 1)}/{p?.optionalWorkoutsPerWeek ?? 1}</b>
-        </p>
       </section>
 
       {backupDue && (
         <Link to="/settings" className="banner">
-          Back up your workouts — it takes one tap. <IconChevron size={16} />
+          <span>Back up your workouts — one tap.</span> <IconChevron size={18} />
         </Link>
       )}
 
-      {!active && (<>
-      <h2 className="section-title">{routine ? 'Other routines' : 'Routines'}</h2>
-      <div className="list">
-        {routines
-          .filter((r) => r.id !== routine?.id)
-          .map((r: Routine) => (
-            <button key={r.id} className="list-row" onClick={() => go(r.id)}>
-              <span>
-                <span className="row-title">{r.name}</span>
-                <span className="row-sub">
-                  {r.onDemand ? r.note ?? 'On demand' : dayName(r, schedule.find((s) => s.routineId === r.id)?.day)}
-                  {' · '}
-                  {r.estMinutes[0]}–{r.estMinutes[1]} min
-                </span>
-              </span>
-              <IconChevron />
-            </button>
-          ))}
-      </div>
-      </>)}
+      {!active && (
+        <>
+          <h2 className="section-title">{routine ? 'Other routines' : 'Routines'}</h2>
+          <div className="list">
+            {routines
+              .filter((r) => r.id !== routine?.id)
+              .map((r: Routine) => {
+                const day = schedule.find((s) => s.routineId === r.id)?.day ?? r.day;
+                const [title, sub] = splitName(r.name);
+                return (
+                  <button key={r.id} className="list-row" onClick={() => go(r.id)}>
+                    <span className={`row-tile ${r.onDemand ? 'tile-extra' : r.optional ? 'tile-opt' : ''}`}>
+                      {r.onDemand ? '★' : day ? day.slice(0, 3) : '—'}
+                    </span>
+                    <span className="row-text">
+                      <span className="row-title">{title}</span>
+                      <span className="row-sub">
+                        {sub || r.note || 'On demand'} · {r.estMinutes[0]}–{r.estMinutes[1]} min
+                      </span>
+                    </span>
+                    <IconChevron />
+                  </button>
+                );
+              })}
+          </div>
+        </>
+      )}
     </main>
   );
 }
 
-function dayName(r: Routine, day?: string) {
-  const d = day ?? r.day;
-  const label = d ? d[0].toUpperCase() + d.slice(1) : 'Any day';
-  return r.optional ? `${label} · optional` : label;
+function HeroTitle({ name }: { name: string }) {
+  const [title, sub] = splitName(name);
+  return (
+    <span className="hero-titles">
+      <span className="hero-title">{title}</span>
+      {sub && <span className="hero-sub">{sub}</span>}
+    </span>
+  );
 }

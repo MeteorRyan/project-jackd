@@ -6,6 +6,7 @@ import RestTimer from '../components/RestTimer';
 import SetRow, { type SetValues } from '../components/SetRow';
 import { useExercises, useNow, useSettings, useUnit, useWakeLock } from '../hooks';
 import { db } from '../lib/db';
+import { splitName } from '../lib/names';
 import { effectiveSuggestion, prefill, type Session } from '../lib/prefill';
 import { suggest, type Suggestion } from '../lib/progression';
 import { buildSlots, roundsFor, slotKey, type Slot } from '../lib/sequence';
@@ -85,6 +86,24 @@ export default function LiveWorkout() {
       .sort((a, b) => Number(b.region === current.region) - Number(a.region === current.region) || a.name.localeCompare(b.name));
   const canShorten = w.routine.groups.some((g) => roundsFor(w.routine, w.rounds, g.label) > 2);
 
+  /** The next set, with its pre-filled values, for the rest bar. */
+  const nextUp = (() => {
+    const it = next && w.routine.groups.find((x) => x.label === next.group)?.items[next.itemIndex];
+    const ex = next && exMap.get(next.exerciseId);
+    if (!next || !it || !ex) return undefined;
+    const sessions = hist.get(ex.id) ?? [];
+    const recent = latest.get(ex.id);
+    const sug = effectiveSuggestion(suggest(ex, it, sessions, increments), sessions[0], recent);
+    let earlier: SetLog | undefined;
+    for (let r = next.round - 1; r >= 1 && !earlier; r--) earlier = logged.get(slotKey(next.group, ex.id, r));
+    const v = prefill(ex, it, next.round, sug, recent, earlier);
+    const detail =
+      ex.type === 'duration' ? (v.seconds ? `${v.seconds}s` : '')
+        : ex.type === 'reps_only' ? (v.reps != null ? `${v.reps} reps` : '')
+        : v.weight != null ? `${fmtWeight(v.weight, unit)} × ${v.reps ?? '?'}` : '';
+    return { tag: `${next.group}${next.itemIndex + 1}`, name: ex.name, detail };
+  })();
+
   const update = (patch: Partial<Workout>) => db.workouts.update(id, patch);
 
   /** Never hide rounds that already have logged sets. */
@@ -151,12 +170,15 @@ export default function LiveWorkout() {
       </header>
 
       <main className="screen workout-body">
-        <h1 className="workout-title">{w.routine.name}</h1>
+        <div className="workout-titles">
+          <h1 className="workout-title">{splitName(w.routine.name)[0]}</h1>
+          {splitName(w.routine.name)[1] && <p className="workout-sub">{splitName(w.routine.name)[1]}</p>}
+        </div>
         <div className="progress">
           <div className="progress-fill" style={{ width: `${slots.length ? (doneCount / slots.length) * 100 : 0}%` }} />
         </div>
         <div className="workout-meta">
-          <span>{doneCount}/{slots.length} sets</span>
+          <span><b>{doneCount}</b> of {slots.length} sets</span>
           {canShorten && (
             <button className="link" onClick={shortenAll}>Short on time? 2 rounds</button>
           )}
@@ -269,6 +291,7 @@ export default function LiveWorkout() {
         <RestTimer
           endsAt={w.restEndsAt}
           total={w.restTotalSec ?? 0}
+          next={nextUp}
           onAdd={(s) => update({ restEndsAt: (w.restEndsAt ?? Date.now()) + s * 1000, restTotalSec: (w.restTotalSec ?? 0) + s })}
           onDone={clearRest}
         />

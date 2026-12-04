@@ -5,6 +5,8 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import { ensureSeeded, requestPersistence } from './lib/seed';
 import { getActiveWorkout } from './lib/workouts';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
 import './styles.css';
 
 // App updates wait until no workout is in progress, so the page never reloads mid-session.

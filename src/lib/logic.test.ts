@@ -52,8 +52,9 @@ describe('sequence', () => {
 });
 
 describe('progression', () => {
-  it('increases when every set hits repMax, by the smallest regional increment', () => {
-    expect(suggest(ex(), item, [[set(12), set(12), set(13)]], inc)).toEqual({ kind: 'increase', weight: 52.5 });
+  it('increases when every set hits repMax, by the smallest jump the equipment allows', () => {
+    expect(suggest(ex(), item, [[set(12), set(12), set(13)]], inc)).toEqual({ kind: 'increase', weight: 55 });
+    expect(suggest({ ...ex(), equipment: 'bodyweight' }, item, [[set(12)]], inc)).toEqual({ kind: 'increase', weight: 52.5 });
     expect(suggest(ex('lower'), item, [[set(12, 100)]], inc)).toEqual({ kind: 'increase', weight: 105 });
   });
   it('keeps weight within the range', () => {
@@ -62,7 +63,7 @@ describe('progression', () => {
   it('decreases only after two sessions below repMin', () => {
     const low = [set(7), set(6), set(8)];
     expect(suggest(ex(), item, [low], inc).kind).toBe('keep');
-    expect(suggest(ex(), item, [low, low], inc)).toEqual({ kind: 'decrease', weight: 47.5 });
+    expect(suggest(ex(), item, [low, low], inc)).toEqual({ kind: 'decrease', weight: 45 });
   });
   it('gives nothing without history', () => {
     expect(suggest(ex(), item, [], inc).kind).toBe('none');

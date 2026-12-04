@@ -1,7 +1,8 @@
 import Dexie from 'dexie';
-import type { Routine, SetLog, Workout, WorkoutKind, WorkoutSummary } from '../types';
+import type { ProgramSettings, Routine, SetLog, Workout, WorkoutKind, WorkoutSummary } from '../types';
 import { db } from './db';
-import type { Session } from './prefill';
+import { effectiveSuggestion, type Session } from './prefill';
+import { suggest } from './progression';
 import { bestE1rm, volume, working } from './stats';
 
 export const getActiveWorkout = () => db.workouts.where('status').equals('active').first();
@@ -76,6 +77,27 @@ export async function latestSessions(exerciseIds: string[]): Promise<Map<string,
     });
   }
   return out;
+}
+
+/** How many exercises in a routine are due a weight increase / reduction next time. */
+export async function routineChanges(routine: Routine, increments: ProgramSettings['increments']) {
+  const exIds = routine.groups.flatMap((g) => g.items.map((i) => i.exerciseId));
+  const [hist, latest, exercises] = await Promise.all([
+    routineHistory(routine.id),
+    latestSessions(exIds),
+    db.exercises.bulkGet(exIds),
+  ]);
+  let up = 0;
+  let down = 0;
+  routine.groups.flatMap((g) => g.items).forEach((it, i) => {
+    const ex = exercises[i];
+    if (!ex) return;
+    const sessions = hist.get(ex.id) ?? [];
+    const s = effectiveSuggestion(suggest(ex, it, sessions, increments), sessions[0], latest.get(ex.id));
+    if (s.kind === 'increase') up++;
+    if (s.kind === 'decrease') down++;
+  });
+  return { up, down };
 }
 
 export async function computeSummary(w: Workout, sets: SetLog[]): Promise<WorkoutSummary> {

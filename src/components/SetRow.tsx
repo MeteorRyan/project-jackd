@@ -47,6 +47,16 @@ export default function SetRow(p: Props) {
   const [a, setA] = useState(() => fromLog(logged)[0]);
   const [b, setB] = useState(() => fromLog(logged)[1]);
   const [hold, setHold] = useState<Hold>(null);
+
+  // Show saved values whenever they load or change (e.g. reopening the app mid-workout).
+  // On undo they're left in place, so ✓ restores the set.
+  const savedSig = logged ? `${logged.id}|${logged.weight}|${logged.reps}|${logged.seconds}|${logged.secondsR}|${unit}` : '';
+  useEffect(() => {
+    if (!logged) return;
+    const [la, lb] = fromLog(logged);
+    setA(la);
+    setB(lb);
+  }, [savedSig]);
   const refA = useRef<HTMLInputElement>(null);
   const refB = useRef<HTMLInputElement>(null);
   const now = useNow(200, !!hold);
@@ -147,6 +157,7 @@ export default function SetRow(p: Props) {
     if (!v) return;
     if (a === '') setA(phA);
     if (b === '' && showB) setB(phB);
+    buzz([25]); // tiny tap so you feel the set register
     (document.activeElement as HTMLElement | null)?.blur();
     p.onCheck(v);
   };

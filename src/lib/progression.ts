@@ -8,7 +8,16 @@ export interface Suggestion {
   weight?: number;
 }
 
-const topWeight = (s: SetLog[]) => Math.max(0, ...s.map((x) => x.weight ?? 0));
+/** Smallest real-world jump for each kind of equipment (lbs). Most gyms step dumbbells and stacks by 5. */
+const EQUIPMENT_STEP: Record<string, number> = { dumbbell: 5, barbell: 5, cable: 5, machine: 5 };
+
+/** The weight change to suggest: the region's smallest increment, but never less than the equipment allows. */
+export function incrementFor(ex: Exercise, increments: ProgramSettings['increments']) {
+  const region = increments[ex.region === 'lower' ? 'lower' : 'upper'];
+  return Math.min(region.max, Math.max(region.min, EQUIPMENT_STEP[ex.equipment] ?? region.min));
+}
+
+const topWeight =(s: SetLog[]) => Math.max(0, ...s.map((x) => x.weight ?? 0));
 
 /** At least half the working sets fell short of repMin. */
 const missed = (s: SetLog[], repMin: number) =>
@@ -29,7 +38,7 @@ export function suggest(
   if (!last?.length) return { kind: 'none' };
   const top = topWeight(last);
   if (!top) return { kind: 'none' };
-  const inc = increments[ex.region === 'lower' ? 'lower' : 'upper'].min;
+  const inc = incrementFor(ex, increments);
 
   if (last.every((s) => (s.reps ?? 0) >= item.repMax!)) return { kind: 'increase', weight: top + inc };
   if (prev?.length && missed(last, item.repMin) && missed(prev, item.repMin))

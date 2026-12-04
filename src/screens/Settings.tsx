@@ -91,9 +91,9 @@ export default function Settings() {
         {settings?.lastBackupAt ? ` Last backup: ${new Date(settings.lastBackupAt).toLocaleDateString()}.` : ' No backup yet.'}
       </p>
       <div className="btn-row">
-        <button className="btn btn-primary" onClick={() => exportBackup().then(() => flash('Backup saved.'))}>Export backup</button>
+        <button className="btn btn-primary" onClick={() => exportBackup().then((ok) => ok && flash('Backup saved.'))}>Back up now</button>
         <button className="btn btn-ghost" onClick={() => file.current?.click()}>Import</button>
-        <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => onImport(e.target.files?.[0])} />
+        <input ref={file} type="file" accept="application/json,.json,text/plain,.txt" hidden onChange={(e) => onImport(e.target.files?.[0])} />
       </div>
 
       <h2 className="section-title">Program</h2>

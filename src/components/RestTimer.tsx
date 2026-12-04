@@ -5,11 +5,12 @@ import { fmtDuration } from '../lib/units';
 interface Props {
   endsAt: number;
   total: number;
+  next?: { tag: string; name: string; detail: string };
   onAdd: (sec: number) => void;
   onDone: () => void;
 }
 
-export default function RestTimer({ endsAt, total, onAdd, onDone }: Props) {
+export default function RestTimer({ endsAt, total, next, onAdd, onDone }: Props) {
   const now = useNow(250);
   const left = Math.max(0, (endsAt - now) / 1000);
   const fired = useRef(false);
@@ -33,9 +34,9 @@ export default function RestTimer({ endsAt, total, onAdd, onDone }: Props) {
 
   return (
     <div className="rest" role="timer" aria-live="polite">
-      <div className="rest-bar" style={{ width: `${pct}%` }} />
+      <div className="rest-track"><div className="rest-bar" style={{ width: `${pct}%` }} /></div>
       <div className="rest-body">
-        <div>
+        <div className="rest-main">
           <div className="rest-label">Rest</div>
           <div className="rest-time">{fmtDuration(Math.ceil(left))}</div>
         </div>
@@ -44,6 +45,13 @@ export default function RestTimer({ endsAt, total, onAdd, onDone }: Props) {
           <button className="btn btn-primary" onClick={onDone}>Skip</button>
         </div>
       </div>
+      {next && (
+        <div className="rest-next">
+          <span className="rest-next-label">Up next</span>
+          <span className="rest-next-name"><b>{next.tag}</b> {next.name}</span>
+          {next.detail && <span className="rest-next-detail">{next.detail}</span>}
+        </div>
+      )}
     </div>
   );
 }
