@@ -19,7 +19,9 @@ export default function Today() {
   const settings = useSettings();
   const routines = useLiveQuery(() => db.routines.toArray(), [], []);
   const schedule = useLiveQuery(() => db.schedule.toArray(), [], []);
-  const active = useLiveQuery(() => getActiveWorkout());
+  // `?? null`: a live query that returns undefined keeps showing its last value, so a
+  // discarded workout would linger as "Resume" until reload.
+  const active = useLiveQuery(async () => (await getActiveWorkout()) ?? null);
   const now = useNow(1000, !!active);
   const ws = weekStart(Date.now());
   const weekDone = useLiveQuery(
