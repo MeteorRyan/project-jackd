@@ -9,29 +9,26 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './styles.css';
 
-// App updates wait until no workout is in progress, so the page never reloads mid-session.
-let updateReady = false;
-const updateSW = registerSW({
+// Updates: the service worker installs new versions silently in the background (it never waits).
+// The page switches to the new version right away only if the app has just opened and no workout
+// is running; otherwise you get it the next time you open the app. A workout is never interrupted.
+const launchedAt = Date.now();
+registerSW({
   immediate: true,
-  onNeedRefresh() {
-    updateReady = true;
-    applyUpdateWhenIdle();
-  },
   onRegisteredSW(_url, reg) {
-    if (reg) setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+    if (!reg) return;
+    const check = () => reg.update().catch(() => {});
+    setInterval(check, 60 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
   },
 });
 
-// Only apply right after launch or while the app is in the background, never while you're using it.
-const launchedAt = Date.now();
-async function applyUpdateWhenIdle() {
-  const atLaunch = Date.now() - launchedAt < 5000;
-  if (!updateReady || (!atLaunch && document.visibilityState !== 'hidden')) return;
-  if (await getActiveWorkout()) return;
-  updateReady = false;
-  updateSW(true);
-}
-document.addEventListener('visibilitychange', applyUpdateWhenIdle);
+const hadController = !!navigator.serviceWorker?.controller;
+navigator.serviceWorker?.addEventListener('controllerchange', async () => {
+  if (!hadController) return; // first install: nothing to refresh
+  if (Date.now() - launchedAt > 15_000 || (await getActiveWorkout())) return;
+  location.reload();
+});
 
 ensureSeeded().then(() => {
   requestPersistence();

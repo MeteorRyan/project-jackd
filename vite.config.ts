@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // 'prompt' lets main.tsx hold an update until no workout is in progress.
+      // 'prompt' so the plugin never force-reloads the page; see main.tsx.
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'sw-notify.js'],
       manifest: {
@@ -26,7 +26,14 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], importScripts: ['sw-notify.js'] },
+      // New versions take over at once (never stuck "waiting"); main.tsx decides when the page shows them.
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        importScripts: ['sw-notify.js'],
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+      },
     }),
   ],
 });
